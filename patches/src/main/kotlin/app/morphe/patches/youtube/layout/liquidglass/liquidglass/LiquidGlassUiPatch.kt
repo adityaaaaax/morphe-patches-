@@ -1,35 +1,41 @@
 /*
- * Copyright Morphe.
+ * Copyright 2026 Morphe.
  * https://github.com/MorpheApp/morphe-patches
+ *
+ * See the included NOTICE file for GPLv3 Section 7 terms that apply to this code.
  */
 
-package app.morphe.patches.youtube.layout.liquidglass.liquidglass
+package app.morphe.patches.youtube.layout.liquidglass
 
-import app.morphe.patcher.fingerprint
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
+import app.morphe.patcher.patch.patch
+import app.morphe.patches.youtube.misc.extension.sharedExtensionPatch
+import app.morphe.patches.youtube.shared.Constants.COMPATIBILITY_YOUTUBE
+import app.morphe.patches.youtube.shared.YouTubeActivityOnCreateFingerprint
+import app.morphe.util.findInstructionIndicesReversedOrThrow
+import com.android.tools.smali.dexlib2.Opcode
 
-private const val EXTENSION =
+private const val EXTENSION_CLASS =
     "Lapp/morphe/extension/youtube/patches/LiquidGlassPatch;"
 
-private val watchActivityOnCreateFingerprint = fingerprint {
-    custom { method, classDef ->
-        classDef.type.endsWith("/WatchWhileActivity;") &&
-            method.name == "onCreate"
-    }
-}
-
 @Suppress("unused")
-val liquidGlassUiPatch = bytecodePatch(
+val liquidGlassUiPatch = patch(
     name = "Liquid glass UI",
-    description = "Liquid glass effect (refraction, blur, squish and stretch) on YouTube buttons.",
+    description = "Adds a liquid glass effect (refraction, blur, squish and stretch) to YouTube buttons.",
 ) {
-    compatibleWith("com.google.android.youtube")
-    extendWith("extensions/youtube.mpe")
+    dependsOn(sharedExtensionPatch)
+
+    compatibleWith(COMPATIBILITY_YOUTUBE)
 
     execute {
-        watchActivityOnCreateFingerprint.method.addInstruction(
-            watchActivityOnCreateFingerprint.method.implementation!!.instructions.size - 1,
-            "invoke-static { p0 }, $EXTENSION->install(Landroid/app/Activity;)V"
-        )
+        YouTubeActivityOnCreateFingerprint.method.apply {
+            // Run at the end of onCreate, after the views exist.
+            findInstructionIndicesReversedOrThrow(Opcode.RETURN_VOID).forEach { index ->
+                addInstruction(
+                    index,
+                    "invoke-static { p0 }, $EXTENSION_CLASS->install(Landroid/app/Activity;)V"
+                )
+            }
+        }
     }
 }
