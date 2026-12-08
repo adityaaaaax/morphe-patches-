@@ -25,33 +25,52 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build MPP
+      - name: Build Android MPP
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           chmod +x gradlew
-          ./gradlew generatePatchesList \
-            --no-daemon \
-            --max-workers=2 \
-            -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
+          GRADLE_ARGS="--no-daemon --max-workers=2"
 
-          MPP_FILES=$(find . -path "*/build/*" -name "*.mpp" 2>/dev/null)
-          if [ -z "$MPP_FILES" ]; then
-            echo "Running fallback :patches:assemble (skipping debug tasks)..."
-            ./gradlew :patches:assemble \
-              -x test -x lint -x assembleDebug -x packageDebug \
-              --no-daemon \
-              --max-workers=2 \
-              -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
+          TASKS=$(./gradlew :patches:tasks --all --no-daemon)
+
+          if echo "$TASKS" | grep -qiE "^buildAndroid\b"; then
+            echo "Running :patches:buildAndroid..."
+            ./gradlew :patches:buildAndroid $GRADLE_ARGS -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
+          else
+            echo "Running :patches:build..."
+            ./gradlew :patches:build -x test $GRADLE_ARGS -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
           fi
 
-          echo "Generated MPP files:"
-          find . -path "*/build/*" -name "*.mpp"
+          MAIN_MPP=$(find patches/build/libs -maxdepth 1 -name "patches-*.mpp" ! -name "*-sources.mpp" ! -name "*-javadoc.mpp" | head -n 1)
+          echo "Found MPP: $MAIN_MPP"
+
+          if [ -z "$MAIN_MPP" ]; then
+            echo "ERROR: Main .mpp file not found!"
+            exit 1
+          fi
+
+          if ! unzip -l "$MAIN_MPP" | grep -q "classes.dex"; then
+            echo "classes.dex missing, trying :patches:build..."
+            ./gradlew :patches:build -x test $GRADLE_ARGS -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
+          fi
+
+          echo "Verifying classes.dex inside $MAIN_MPP:"
+          unzip -l "$MAIN_MPP" | grep -E "classes\.dex|MANIFEST\.MF" || true
+
+          if ! unzip -l "$MAIN_MPP" | grep -q "classes.dex"; then
+            echo "ERROR: classes.dex is STILL missing! Available :patches tasks:"
+            echo "$TASKS"
+            exit 1
+          fi
 
       - name: Upload MPP Artifact
         uses: actions/upload-artifact@v4
         with:
           name: morphe-patches-mpp
-          path: "**/build/**/*.mpp"
+          path: |
+            patches/build/libs/patches-*.mpp
+            !patches/build/libs/*-sources.mpp
+            !patches/build/libs/*-javadoc.mpp
           if-no-files-found: error
