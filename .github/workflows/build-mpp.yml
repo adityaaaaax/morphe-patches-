@@ -10,6 +10,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout
@@ -30,7 +31,23 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           chmod +x gradlew
-          ./gradlew build -x test
+          ./gradlew generatePatchesList \
+            --no-daemon \
+            --max-workers=2 \
+            -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
+
+          MPP_FILES=$(find . -path "*/build/*" -name "*.mpp" 2>/dev/null)
+          if [ -z "$MPP_FILES" ]; then
+            echo "Running fallback :patches:assemble (skipping debug tasks)..."
+            ./gradlew :patches:assemble \
+              -x test -x lint -x assembleDebug -x packageDebug \
+              --no-daemon \
+              --max-workers=2 \
+              -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
+          fi
+
+          echo "Generated MPP files:"
+          find . -path "*/build/*" -name "*.mpp"
 
       - name: Upload MPP Artifact
         uses: actions/upload-artifact@v4
