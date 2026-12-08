@@ -5,27 +5,20 @@
 
 package app.morphe.patches.youtube.layout.liquidglass
 
-import app.morphe.patcher.patch.Compatibility
-import app.morphe.patcher.patch.Package
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patcher.patch.patch
 import app.morphe.patches.youtube.misc.extension.sharedExtensionPatch
-import app.morphe.patches.youtube.shared.startVideoInformerPatch
+import app.morphe.patches.youtube.shared.Constants.COMPATIBILITY_YOUTUBE
 
 @Suppress("unused")
-val liquidGlassUiPatch = bytecodePatch(
+val liquidGlassUiPatch = patch(
     name = "Liquid glass UI",
     description = "Applies liquid glass styling hooks for YouTube UI surfaces."
 ) {
     dependsOn(
-        sharedExtensionPatch,
-        startVideoInformerPatch
+        sharedExtensionPatch
     )
 
-    compatibleWith(
-        Compatibility(
-            Package("com.google.android.youtube")
-        )
-    )
+    compatibleWith(COMPATIBILITY_YOUTUBE)
 
     execute {
         // Add target layout/view or window/surface hook instructions here
