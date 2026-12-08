@@ -1,27 +1,35 @@
 /*
- * Copyright 2026 Morphe.
+ * Copyright Morphe.
  * https://github.com/MorpheApp/morphe-patches
  */
 
-package app.morphe.patches.youtube.layout.liquidglass
+package app.morphe.patches.youtube.layout.liquidglass.liquidglass
 
-import app.morphe.patcher.patch.patch
-import app.morphe.patches.youtube.misc.extension.sharedExtensionPatch
-import app.morphe.patches.youtube.shared.Constants.COMPATIBILITY_YOUTUBE
+import app.morphe.patcher.fingerprint
+import app.morphe.patcher.patch.bytecodePatch
+
+private const val EXTENSION =
+    "Lapp/morphe/extension/youtube/patches/LiquidGlassPatch;"
+
+private val watchActivityOnCreateFingerprint = fingerprint {
+    custom { method, classDef ->
+        classDef.type.endsWith("/WatchWhileActivity;") &&
+            method.name == "onCreate"
+    }
+}
 
 @Suppress("unused")
-val liquidGlassUiPatch = patch(
+val liquidGlassUiPatch = bytecodePatch(
     name = "Liquid glass UI",
-    description = "Applies liquid glass styling hooks for YouTube UI surfaces."
+    description = "Liquid glass effect (refraction, blur, squish and stretch) on YouTube buttons.",
 ) {
-    dependsOn(
-        sharedExtensionPatch
-    )
-
-    compatibleWith(COMPATIBILITY_YOUTUBE)
+    compatibleWith("com.google.android.youtube")
+    extendWith("extensions/youtube.mpe")
 
     execute {
-        // Add target layout/view or window/surface hook instructions here
-        // once matched with repo bytecode helpers.
+        watchActivityOnCreateFingerprint.method.addInstruction(
+            watchActivityOnCreateFingerprint.method.implementation!!.instructions.size - 1,
+            "invoke-static { p0 }, $EXTENSION->install(Landroid/app/Activity;)V"
+        )
     }
 }
