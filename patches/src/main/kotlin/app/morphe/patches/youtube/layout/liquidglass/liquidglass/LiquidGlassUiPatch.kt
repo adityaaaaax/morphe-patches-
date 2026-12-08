@@ -5,7 +5,8 @@
 
 package app.morphe.patches.youtube.layout.liquidglass
 
-import app.morphe.patcher.patch.BytecodePatchContext
+import app.morphe.patcher.patch.Compatibility
+import app.morphe.patcher.patch.Package
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patches.youtube.misc.extension.sharedExtensionPatch
 import app.morphe.patches.youtube.shared.startVideoInformerPatch
@@ -20,9 +21,13 @@ val liquidGlassUiPatch = bytecodePatch(
         startVideoInformerPatch
     )
 
-    compatibleWith("com.google.android.youtube")
+    compatibleWith(
+        Compatibility(
+            Package("com.google.android.youtube")
+        )
+    )
 
-    execute { _: BytecodePatchContext ->
+    execute {
         // Add target layout/view or window/surface hook instructions here
         // once matched with repo bytecode helpers.
     }
